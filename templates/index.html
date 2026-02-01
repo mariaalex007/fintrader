@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FinTrader — Dashboard</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: #0d1117;
+    color: #e6edf3;
+    min-height: 100vh;
+    padding: 24px;
+  }
+  .wrap { max-width: 1200px; margin: 0 auto; }
+
+  /* ── header ── */
+  .header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 28px; flex-wrap: wrap; gap: 12px;
+  }
+  .header-left .logo { font-size: 1.7em; font-weight: 700; }
+  .header-left .logo span { color: #e94560; }
+  .header-left p { color: #8b949e; font-size: .85em; margin-top: 2px; }
+  .btn-logout {
+    background: transparent; border: 1px solid #30363d; color: #8b949e;
+    padding: 8px 18px; border-radius: 8px; cursor: pointer; font-size: .85em;
+    transition: all .2s;
+  }
+  .btn-logout:hover { border-color: #e94560; color: #e94560; }
+
+  /* ── stat cards ── */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); gap: 14px; margin-bottom: 24px; }
+  .stat {
+    background: #161b22; border: 1px solid #30363d; border-radius: 12px;
+    padding: 20px 22px;
+  }
+  .stat .label { color: #8b949e; font-size: .78em; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+  .stat .value { font-size: 1.7em; font-weight: 700; }
+  .stat .value.green { color: #3fb950; }
+  .stat .value.red   { color: #f85149; }
+  .stat .value.neutral { color: #e6edf3; }
+
+  /* ── cards ── */
+  .card {
+    background: #161b22; border: 1px solid #30363d; border-radius: 14px;
+    padding: 24px 26px; margin-bottom: 20px;
+  }
+  .card h2 { font-size: 1.05em; color: #e6edf3; margin-bottom: 18px; font-weight: 600; }
+
+  /* ── order form ── */
+  .form-row { display: grid; grid-template-columns: 1fr 1fr 140px auto; gap: 12px; align-items: end; }
+  @media(max-width:700px){ .form-row { grid-template-columns: 1fr; } }
+  .form-group label { display:block; font-size:.78em; color:#8b949e; text-transform:uppercase; letter-spacing:.8px; margin-bottom:6px; }
+  .form-group input {
+    width: 100%; padding: 11px 14px; border-radius: 8px;
+    border: 1px solid #30363d; background: #0d1117; color: #e6edf3;
+    font-size: .95em; outline: none; transition: border-color .2s;
+  }
+  .form-group input:focus { border-color: #e94560; }
+  .form-group input::placeholder { color: #484f58; }
+
+  .btn-place {
+    background: linear-gradient(135deg, #e94560, #c62a47);
+    color: #fff; border: none; padding: 11px 26px; border-radius: 8px;
+    font-size: .95em; font-weight: 600; cursor: pointer;
+    white-space: nowrap; transition: transform .15s, box-shadow .15s;
+    box-shadow: 0 3px 16px rgba(233,69,96,.35);
+  }
+  .btn-place:hover { transform: translateY(-1px); box-shadow: 0 5px 22px rgba(233,69,96,.5); }
+  .btn-place:disabled { opacity:.45; cursor:not-allowed; transform:none; box-shadow:none; }
+
+  /* alert */
+  .alert { display:none; padding:12px 16px; border-radius:8px; font-size:.85em; margin-top:16px; }
+  .alert.show { display:block; }
+  .alert.error   { background:rgba(233,69,96,.12); border:1px solid rgba(233,69,96,.3); color:#f8a5b3; }
+  .alert.success { background:rgba(63,185,80,.12); border:1px solid rgba(63,185,80,.3); color:#7ee787; }
+
+  /* ── positions table ── */
+  .table-wrap { overflow-x: auto; }
+  table { width:100%; border-collapse:collapse; font-size:.88em; }
+  th {
+    text-align:left; padding:10px 12px; border-bottom:1px solid #30363d;
+    color:#8b949e; font-weight:600; font-size:.75em; text-transform:uppercase; letter-spacing:.8px;
+    white-space: nowrap;
+  }
+  td { padding:11px 12px; border-bottom:1px solid #1e2533; white-space:nowrap; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,.02); }
+
+  .badge {
+    display:inline-block; padding:3px 9px; border-radius:20px;
+    font-size:.75em; font-weight:600; letter-spacing:.3px;
+  }
+  .badge.pending { background:rgba(233,175,14,.15); color:#f0883e; }
+  .badge.active  { background:rgba(58,166,196,.15); color:#58a6ff; }
+  .badge.closed  { background:rgba(139,148,158,.15); color:#8b949e; }
+
+  .green { color:#3fb950; } .red { color:#f85149; }
+
+  .empty-row td { color:#484f58; text-align:center; padding:36px 12px; font-size:.9em; }
+
+  /* refresh badge */
+  .refresh-bar {
+    display:flex; justify-content:space-between; align-items:center;
+    margin-top:14px; font-size:.75em; color:#484f58;
+  }
+  .refresh-bar .dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#3fb950; margin-right:6px; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- header -->
+<div class="header">
+  <div class="header-left">
+    <div class="logo">Fin<span>Trader</span></div>
+    <p id="welcomeMsg">Welcome</p>
+  </div>
+  <button class="btn-logout" onclick="window.location.href='/logout'">Logout</button>
+</div>
+
+<!-- stat cards -->
+<div class="stats">
+  <div class="stat"><div class="label">Open Positions</div><div class="value neutral" id="statOpen">0</div></div>
+  <div class="stat"><div class="label">Total Orders</div><div class="value neutral" id="statTotal">0</div></div>
+  <div class="stat"><div class="label">Total P&L (₹)</div><div class="value neutral" id="statPnL">0.00</div></div>
+  <div class="stat"><div class="label">Closed Trades</div><div class="value neutral" id="statClosed">0</div></div>
+</div>
+
+<!-- place order -->
+<div class="card">
+  <h2>📝 Place SL Buy Order</h2>
+  <div class="form-row">
+    <div class="form-group">
+      <label>Stock Symbol (NSE)</label>
+      <input type="text" id="inSymbol" placeholder="e.g. RELIANCE">
+    </div>
+    <div class="form-group">
+      <label>SL Buy Limit Price (₹)</label>
+      <input type="number" id="inPrice" placeholder="e.g. 2500" step="0.01">
+    </div>
+    <div class="form-group">
+      <label>Quantity</label>
+      <input type="number" id="inQty" placeholder="1" min="1" value="1">
+    </div>
+    <div class="form-group" style="padding-bottom:0">
+      <button class="btn-place" id="btnPlace" onclick="placeOrder()">Place Order</button>
+    </div>
+  </div>
+  <div class="alert" id="orderAlert"></div>
+</div>
+
+<!-- positions table -->
+<div class="card">
+  <h2>📊 Positions & P&L</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Symbol</th>
+          <th>SL Price</th>
+          <th>Buy Price</th>
+          <th>Current</th>
+          <th>Qty</th>
+          <th>P&L ₹</th>
+          <th>P&L %</th>
+          <th>Status</th>
+          <th>Exit Reason</th>
+          <th>Entry</th>
+          <th>Exit</th>
+        </tr>
+      </thead>
+      <tbody id="posBody">
+        <tr class="empty-row"><td colspan="11">No orders yet. Place an order above to get started.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="refresh-bar">
+    <span><span class="dot"></span>Live — auto-refreshing every 60 seconds</span>
+    <span>Last update: <span id="lastUpdate">—</span></span>
+  </div>
+</div>
+
+</div><!-- /wrap -->
+
+<script>
+// ── Place Order ──────────────────────────────────────────────────────────────
+async function placeOrder() {
+  const sym   = document.getElementById("inSymbol").value.trim().toUpperCase();
+  const price = document.getElementById("inPrice").value.trim();
+  const qty   = document.getElementById("inQty").value.trim();
+
+  if (!sym || !price || !qty) { showAlert("orderAlert", "Fill in all three fields.", "error"); return; }
+
+  document.getElementById("btnPlace").disabled = true;
+  try {
+    const res  = await fetch("/place_order", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ symbol: sym, sl_price: price, quantity: qty }),
+    });
+    const data = await res.json();
+    if (data.status === "success") {
+      showAlert("orderAlert", data.message, "success");
+      document.getElementById("inSymbol").value = "";
+      document.getElementById("inPrice").value  = "";
+      document.getElementById("inQty").value    = "1";
+      fetchPositions();                                       // refresh table immediately
+    } else {
+      showAlert("orderAlert", data.message, "error");
+    }
+  } catch (e) {
+    showAlert("orderAlert", "Network error: " + e.message, "error");
+  }
+  document.getElementById("btnPlace").disabled = false;
+}
+
+// ── Fetch & render positions ────────────────────────────────────────────────
+async function fetchPositions() {
+  try {
+    const res  = await fetch("/get_positions");
+    const data = await res.json();
+    if (data.status !== "success") return;
+
+    const rows = data.positions;
+    const tbody = document.getElementById("posBody");
+
+    // update stat cards
+    const open   = rows.filter(r => r.status !== "CLOSED").length;
+    const closed = rows.filter(r => r.status === "CLOSED").length;
+    const totalPnL = rows.reduce((s, r) => s + r.pnl, 0);
+
+    document.getElementById("statOpen").textContent   = open;
+    document.getElementById("statTotal").textContent  = rows.length;
+    document.getElementById("statClosed").textContent = closed;
+    const pnlEl = document.getElementById("statPnL");
+    pnlEl.textContent = totalPnL.toFixed(2);
+    pnlEl.className   = "value " + (totalPnL >= 0 ? "green" : "red");
+
+    // welcome message
+    // (set once from session — we read it from the first successful fetch)
+    if (!window._welcomeSet) {
+      // we don't have user from this endpoint; just keep static
+      window._welcomeSet = true;
+    }
+
+    if (rows.length === 0) {
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="11">No orders yet. Place an order above to get started.</td></tr>';
+    } else {
+      tbody.innerHTML = rows.map(r => {
+        const pnlCls  = r.pnl >= 0 ? "green" : "red";
+        const pctSign = r.pnl_pct >= 0 ? "+" : "";
+        const badge   = r.status === "PENDING" ? "pending" : r.status === "ACTIVE" ? "active" : "closed";
+        return `<tr>
+          <td><strong>${r.symbol}</strong></td>
+          <td>₹${r.sl_price.toFixed(2)}</td>
+          <td>${r.buy_price ? "₹" + r.buy_price.toFixed(2) : "<span style='color:#484f58'>Waiting…</span>"}</td>
+          <td>${r.current_price ? "₹" + r.current_price.toFixed(2) : "—"}</td>
+          <td>${r.quantity}</td>
+          <td class="${pnlCls}">₹${r.pnl.toFixed(2)}</td>
+          <td class="${pnlCls}">${pctSign}${r.pnl_pct.toFixed(2)}%</td>
+          <td><span class="badge ${badge}">${r.status}</span></td>
+          <td>${r.exit_reason || "—"}</td>
+          <td>${r.entry_time || "—"}</td>
+          <td>${r.exit_time || "—"}</td>
+        </tr>`;
+      }).join("");
+    }
+
+    document.getElementById("lastUpdate").textContent = data.timestamp;
+  } catch (e) {
+    console.error("fetchPositions error:", e);
+  }
+}
+
+// ── Alert helper ─────────────────────────────────────────────────────────────
+function showAlert(id, msg, type) {
+  const el = document.getElementById(id);
+  el.className = "alert " + type + " show";
+  el.textContent = msg;
+  setTimeout(() => el.classList.remove("show"), 6000);
+}
+
+// ── Initial load + 60-second refresh loop ───────────────────────────────────
+fetchPositions();
+setInterval(fetchPositions, 60000);
+</script>
+</body>
+</html>

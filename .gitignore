@@ -1,0 +1,13 @@
+# secrets — NEVER commit
+.env
+access_token.txt
+
+# python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# os
+.DS_Store
+Thumbs.db
